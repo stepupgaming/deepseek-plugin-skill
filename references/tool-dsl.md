@@ -1,25 +1,34 @@
 # Tool DSL (defineTool)
 
-Use this when the plugin registers a model-callable tool. Sources: the official tool authoring reference and Build a tool tutorial. Production-grade in-repo example: `packages/shell/tool-bash`.
+Use this when the plugin registers a model-callable tool. Sources: the official tool authoring reference and Build a tool tutorial. Production-grade in-repo examples: `packages/shell/tool-bash` and `packages/todo/tool-todo` (`todo_write`).
 
 ## Minimal register
+
+`ctx.tools.register(defineTool({ ... }))` returns a disposer. Always wrap with `defineTool` so args are validated and narrowed.
 
 `defineTool` infers `args` from `parameters`, validates model arguments before `execute`, and types the body return from `output.schema`.
 
 - Optional parameters unless `required: true`.
 - Nested objects use `type: 'object'` plus `properties`. Explicit object nodes set `additionalProperties: true | false`. The implicit parameter root stays open.
+- Parameter types: `string | number | integer | boolean | null | array | object | json | oneOf`.
 - Still hand-check constraints the DSL does not express (non-empty strings, positive numbers, cross-field rules).
 - Parameter mismatch: `ToolArgsError` (`INVALID_ARGS`). Invalid body: `ToolOutputError` (`INVALID_TOOL_OUTPUT`).
+- Do not register the reserved name `run_code`. Duplicate names in one layer fail.
+
+Required fields: `name`, `description`, `parameters`, `output` (`schema` + `render`), `execute`.
+Optional: `finalizeContent`, `timeoutMs`, `isConcurrencySafe`, `presentCall`, `presentResult`, `output.presentationMeta`.
+
+`ctx.tools` methods: `register`, `presentAs`, `restrict`, `get`, `schemas`, `guard`, `execute`, `executionMode`.
 
 ## execute() contract
 
 - Return one canonical JSON value (object / array / scalar / null). The registry snapshots it, validates, freezes, then calls `output.render(args, value)`.
 - Do not return content blocks from the body. Do not make callers parse prose for ids.
 - `exec` carries immutable identity plus token. `signal` is the operational field. Treat `args` as readonly.
-- Honor `exec.signal`. Cancel in-flight work when it fires.
+- Honor `exec.signal`. Cancel in-flight work when it fires. `timeoutMs` is cooperative; the registry cannot hard-kill same-process code.
 - Throw for infrastructure failure. Represent a successful domain outcome in the value even when the renderer explains a non-ideal state (for example a non-zero exit).
 - Optional `output.presentationMeta(args, value)` derives replayable JSON for UI cards. Skipped for nested Code dispatches.
-- `exec.agent.inject({ content, source: { kind: 'plugin', plugin: '<name>' } })` appends durable context the next model request sees. It is not a wake-up. Guard disposed agents.
+- `exec.agent.inject({ content, source: { kind: 'plugin', plugin: '<name>' } })` appends durable context the next model request sees. It is not a wake-up. Guard disposed agents. First-party `todo_write` uses `exec.agent.session.append`.
 
 ## Long-running work
 

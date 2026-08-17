@@ -9,6 +9,8 @@ Write a Harness plugin that actually loads. A plugin is a TypeScript (or JS) mod
 
 This skill covers the official path: local `--patch` load, then tool, then Config, then an installable bundle. Do not invent APIs. If a service method is not in this skill, read the generated region on that service subsystem page or the TypeScript interface in deepseek-ai/deepseek-harness.
 
+There is no official in-repo template. Official teaching material is the scratch-plugin tutorial. For a TypeScript package with `prepare` already wired, the community starter is [bugmaker2/dsh-plugin-template](https://github.com/bugmaker2/dsh-plugin-template).
+
 ## When to Use
 
 - Make a DeepSeek Harness / DSH plugin
@@ -19,7 +21,7 @@ This skill covers the official path: local `--patch` load, then tool, then Confi
 ## Prerequisites
 
 - A Harness checkout that finished the run-from-source path, or an installed `dsh` CLI
-- Node + pnpm
+- Node + pnpm (community template engines: Node `^22.19 || >=24`, `dsh >= 0.1.0-rc.6`)
 - Types from `@deepseek-ai/cordis`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/schemastery`
 
 ## How to Run
@@ -27,9 +29,9 @@ This skill covers the official path: local `--patch` load, then tool, then Confi
 Default to function form plus a local `--patch` overlay. Package as a bundle only after the plugin loads in the Web UI.
 
 Read `references/tool-dsl.md` when registering a tool.
-Read `references/bundle-and-profile.md` when packaging or installing.
+Read `references/bundle-and-profile.md` when packaging, installing, or adding a web UI half (`dsh.client`).
 Read `references/lifecycle.md` when the plugin never becomes ACTIVE, or when writing a service.
-Copy `examples/hello-tool/` for a shippable bundle skeleton.
+Copy `examples/hello-tool/` for a shippable JS bundle skeleton, or start from the community TypeScript template.
 
 ## Procedure
 
@@ -90,7 +92,7 @@ export function apply(ctx: Context) {
 
 Cordis waits until every injected service exists. A tool plugin also needs the `systemPrompt` provider in the composition (`@deepseek-ai/dsh-tools` injects it). Without it the tools plugin stays PENDING.
 
-Optional services: skip `inject` and use `ctx.get('metrics')`.
+Services plugin authors actually inject: `tools`, `llm`, `agents`, `skills`, `sessionProjections`, `jobs`, `cmdlineArgs`, `clientModules`. Optional: skip `inject` and use `ctx.get('metrics')`.
 
 ### 4. Register a tool
 
@@ -127,12 +129,13 @@ Rules that bite:
 - Throw for infrastructure failure. A successful-but-ugly domain result still belongs in the canonical value.
 - Registration is an effect: unload unregisters the tool. Do not mutate the definition after register.
 - Code Mode gets `await tools.<name>(args)` for free. Design `output.schema` as a programmatic API.
+- Do not register the reserved name `run_code`. Duplicate names in one layer fail.
 
 Ask the Web UI: Use the greet tool to greet Ada. Expect `Hello, Ada!`.
 
 ### 5. Accept configuration
 
-Export a Config interface and a same-named Schemastery schema. A plain object is not a Standard Schema.
+Export a Config interface and a same-named Schemastery schema. A plain object is not a Standard Schema. First-party plugins often import Schemastery as `z`.
 
 ```ts
 import Schema from '@deepseek-ai/schemastery'
@@ -169,7 +172,9 @@ A config edit hot-replaces the plugin. Effects keep the old tools from leaking.
 
 ### 7. Package as a bundle
 
-A bundle is an npm package with `dsh.bundle` (what this package contributes). A profile is `$DSH_HOME/profiles/<name>` with `dsh.profile` (which bundles, in what order). You author bundles. Users boot profiles.
+A bundle is an npm package with `dsh.bundle` (what this package contributes). A profile is `$DSH_HOME/profiles/<name>` with `dsh.profile` (which bundles, in what order). You author bundles. Users boot profiles. Never write `dsh.profile` by hand.
+
+Keep these three strings in sync: `package.json` `name`, `export const name`, and `cordis.patch.yml` `id` / `name`.
 
 ```
 hello-plugin/
@@ -177,6 +182,8 @@ hello-plugin/
 ├── cordis.patch.yml
 └── index.js
 ```
+
+TypeScript packages add `src/index.ts`, a `prepare` build into `lib/`, and `files: ["lib", "cordis.patch.yml"]`.
 
 See `examples/hello-tool/` and `references/bundle-and-profile.md`.
 
@@ -198,14 +205,41 @@ Git installs source, not `lib/`. Ship a self-contained `prepare` script if the p
 
 Marketplace: GitHub topic `dsh-plugin` plus a `dsh` field (or a `@deepseek-ai/cordis` / `@deepseek-ai/dsh-*` dependency). Topic alone is not enough.
 
+### 9. Web UI half (only if the plugin has client UI)
+
+A web half needs **both** `dsh.client` and `exports["./client"]` pointing at the built client bundle. Missing either fails the web boot fiber.
+
+```json
+{
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": ["@deepseek-ai/dsh-client-runtime"],
+      "immediately": true
+    }
+  },
+  "exports": {
+    "./client": {
+      "types": "./lib/types/client/index.d.ts",
+      "default": "./lib/client.js"
+    }
+  }
+}
+```
+
+`immediately: true` loads the client module at boot (used by HMR). Most UI plugins omit it and list inject edges instead. Exporting `./client` types without `dsh.client` is not a web bundle.
+
 ## Pitfalls
 
 - Relative plugin paths in a `--patch` overlay. Dev load needs an absolute path.
 - Missing `inject: ['tools']`, or injecting a service that never mounts.
 - `export const Config = { ... }` instead of a Schemastery schema.
 - Returning content blocks from `execute`.
+- Registering the reserved tool name `run_code`.
 - Forgetting `dsh.bundle` so `dsh plugin add` installs a dead library.
+- Writing `dsh.profile` by hand.
 - Assuming git install runs `build`.
+- `dsh.client` without `exports["./client"]` (or the reverse).
 - Hardcoding values two deploys would set differently.
 - Hand-maintaining a list of built-in service methods.
 
@@ -225,3 +259,4 @@ Marketplace: GitHub topic `dsh-plugin` plus a `dsh` field (or a `@deepseek-ai/co
 - https://deepseek-harness.github.io/deepseek-harness/en/reference/cookbook/adding-a-tool
 - https://deepseek-harness.github.io/deepseek-harness/en/develop/framework/
 - https://github.com/deepseek-ai/deepseek-harness
+- Community TS starter: https://github.com/bugmaker2/dsh-plugin-template

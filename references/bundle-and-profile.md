@@ -4,7 +4,7 @@ Source: https://deepseek-harness.github.io/deepseek-harness/en/develop/basic/pub
 
 ## Two manifests
 
-Both live under the `dsh` key of a `package.json`.
+Both live under the `dsh` key of a `package.json`. Nothing is both a bundle and a profile. Never write `dsh.profile` by hand.
 
 Bundle (what you ship):
 
@@ -19,7 +19,13 @@ Bundle (what you ship):
 }
 ```
 
-Profile (what the user boots). Never write this by hand — `dsh plugin` maintains it. Profiles live under `$DSH_HOME/profiles/<name>`.
+Keep `package.json` `name`, `export const name`, and `cordis.patch.yml` `id` / `name` in sync.
+
+Profile (what the user boots). `dsh plugin` maintains it. Profiles live under `$DSH_HOME/profiles/<name>`.
+
+Official in-repo bundles (`@deepseek-ai/dsh-base`, `@deepseek-ai/dsh-web-app`) use the same `dsh.bundle.patch` shape.
+
+TypeScript starter with `prepare` already wired: https://github.com/bugmaker2/dsh-plugin-template (`engines.node`: `^22.19 || >=24`, `engines.dsh`: `>=0.1.0-rc.6`).
 
 ## Patch rows
 
@@ -75,6 +81,30 @@ allowBuilds:
 ```
 
 That is unsandboxed install-time code execution. Pin a commit. Prefer npm or `pnpm pack` if you do not want users to allow a build.
+
+## Web UI half (`dsh.client`)
+
+A client module needs **both** the `dsh.client` field and `exports["./client"]` pointing at the built bundle. Missing or malformed client JS fails the web boot fiber.
+
+```json
+{
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": ["@deepseek-ai/dsh-client-runtime", "@deepseek-ai/dsh-client-locale"],
+      "immediately": true
+    }
+  },
+  "exports": {
+    "./client": {
+      "types": "./lib/types/client/index.d.ts",
+      "default": "./lib/client.js"
+    }
+  }
+}
+```
+
+Real examples: `packages/client/ui-tool` (inject edges, no `immediately`) and `packages/client/hmr` (`immediately: true`). Exporting `./client` types without `dsh.client` is type projection only, not a web bundle.
 
 ## Marketplace
 
