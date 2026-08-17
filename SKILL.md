@@ -7,9 +7,7 @@ description: Use when creating, debugging, packaging, or publishing a DeepSeek H
 
 Write a Harness plugin that actually loads. A plugin is a TypeScript (or JS) module that exports `apply(ctx)`. Cordis calls `apply` and the plugin registers tools, services, listeners, or other capabilities on `ctx`.
 
-This skill covers the official path: local `--patch` load, then tool, then Config, then an installable bundle. Do not invent APIs. If a service method is not in this skill, read the generated region on that service subsystem page or the TypeScript interface in deepseek-ai/deepseek-harness.
-
-There is no official in-repo template. Official teaching material is the scratch-plugin tutorial. For a TypeScript package with `prepare` already wired, the community starter is [bugmaker2/dsh-plugin-template](https://github.com/bugmaker2/dsh-plugin-template).
+This skill is self-contained. Follow this file plus `references/`, `examples/`, and `vendor/`. Do not fetch a live docs site or an upstream repo to complete the procedure. If a service method is not listed here, use a local harness checkout's TypeScript interface when you have one; otherwise stay inside `vendor/docs/user/develop/framework/service.md`.
 
 ## When to Use
 
@@ -21,17 +19,25 @@ There is no official in-repo template. Official teaching material is the scratch
 ## Prerequisites
 
 - A Harness checkout that finished the run-from-source path, or an installed `dsh` CLI
-- Node + pnpm (community template engines: Node `^22.19 || >=24`, `dsh >= 0.1.0-rc.6`)
+- Node + pnpm (typical engines: Node `^22.19 || >=24`, `dsh >= 0.1.0-rc.6`)
 - Types from `@deepseek-ai/cordis`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/schemastery`
 
 ## How to Run
 
 Default to function form plus a local `--patch` overlay. Package as a bundle only after the plugin loads in the Web UI.
 
-Read `references/tool-dsl.md` when registering a tool.
-Read `references/bundle-and-profile.md` when packaging, installing, or adding a web UI half (`dsh.client`).
-Read `references/lifecycle.md` when the plugin never becomes ACTIVE, or when writing a service.
-Copy `examples/hello-tool/` for a shippable JS bundle skeleton, or start from the community TypeScript template.
+Read files in this skill only:
+
+- `vendor/docs/user/develop/basic/index.md` — first plugin
+- `vendor/docs/user/develop/basic/tool.md` — greet tool
+- `vendor/docs/user/develop/basic/config.md` — Config / Schemastery
+- `vendor/docs/user/develop/basic/publish.md` — bundle + dsh plugin add
+- `vendor/docs/user/develop/framework/index.md` — lifecycle
+- `vendor/docs/user/develop/framework/service.md` — inject / provide
+- `references/tool-dsl.md` — defineTool contract
+- `references/bundle-and-profile.md` — packaging and `dsh.client`
+- `references/lifecycle.md` — PENDING / HMR
+- `examples/hello-tool/` — shippable JS bundle skeleton
 
 ## Procedure
 
@@ -241,7 +247,7 @@ A web half needs **both** `dsh.client` and `exports["./client"]` pointing at the
 - Assuming git install runs `build`.
 - `dsh.client` without `exports["./client"]` (or the reverse).
 - Hardcoding values two deploys would set differently.
-- Hand-maintaining a list of built-in service methods.
+- Leaving this skill to fetch a live website. Use `vendor/` instead.
 
 ## Verification
 
@@ -250,13 +256,6 @@ A web half needs **both** `dsh.client` and `exports["./client"]` pointing at the
 - Config: a bad value fails the load; a good value hot-replaces cleanly.
 - Unload/HMR: tools and listeners disappear with the plugin.
 
-## Official docs
+## In-repo sources
 
-- https://deepseek-harness.github.io/deepseek-harness/en/develop/basic/
-- https://deepseek-harness.github.io/deepseek-harness/en/develop/basic/tool
-- https://deepseek-harness.github.io/deepseek-harness/en/develop/basic/config
-- https://deepseek-harness.github.io/deepseek-harness/en/develop/basic/publish
-- https://deepseek-harness.github.io/deepseek-harness/en/reference/cookbook/adding-a-tool
-- https://deepseek-harness.github.io/deepseek-harness/en/develop/framework/
-- https://github.com/deepseek-ai/deepseek-harness
-- Community TS starter: https://github.com/bugmaker2/dsh-plugin-template
+All teaching material lives in this skill. Upstream copy pinned in `vendor/SOURCE.md` (harness commit `99f6f02`, MIT).
