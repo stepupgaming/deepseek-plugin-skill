@@ -23,3 +23,5 @@ vendor/docs/cookbook/            (tool authoring reference, next commit if missi
 - Effects / HMR / why a plugin stays PENDING
 - Bundles vs profiles, `dsh plugin add`, git-install `prepare` + `allowBuilds`
 - `dsh.client` web half
+- Not hanging `dsh web` (PENDING, unbounded `fetch`, refresh / `pendingArrival`)
+- Uninstall leaving resume and the model picker working (no leftover preset that `inject`s a gone service)

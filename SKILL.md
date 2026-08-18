@@ -13,7 +13,7 @@ This skill is self-contained. Follow this file plus `references/`, `examples/`, 
 
 - Make a DeepSeek Harness / DSH plugin
 - Register a model-callable tool, accept cordis.yml config, or ship a bundle
-- Debug a plugin that stays PENDING, fails to load, or does not appear after dsh plugin add
+- Debug a plugin that stays PENDING, fails to load, does not appear after dsh plugin add, leaves `dsh web` on **Loading plugins…**, or leaves **Model operation failed** after `dsh plugin remove`
 - Do not use for editing Harness core, or a script that will never be loaded by Cordis
 
 ## Prerequisites
@@ -24,7 +24,7 @@ This skill is self-contained. Follow this file plus `references/`, `examples/`, 
 
 ## How to Run
 
-Default to function form plus a local `--patch` overlay. Package as a bundle only after the plugin loads in the Web UI.
+Default to function form plus a local `--patch` overlay. Package as a bundle only after the plugin loads in the Web UI. `dsh web` is `--profile web`: only bundles on that profile run in the GUI process. See `references/web-boot.md` before `dsh plugin --profile web add`.
 
 Read files in this skill only:
 
@@ -35,8 +35,10 @@ Read files in this skill only:
 - `vendor/docs/user/develop/framework/index.md` — lifecycle
 - `vendor/docs/user/develop/framework/service.md` — inject / provide
 - `references/tool-dsl.md` — defineTool contract
-- `references/bundle-and-profile.md` — packaging and `dsh.client`
+- `references/bundle-and-profile.md` — packaging, profiles, what `dsh web` boots
 - `references/lifecycle.md` — PENDING / HMR
+- `references/web-boot.md` — do not hang the Web GUI (PENDING, unbounded `fetch`, refresh)
+- `references/uninstall.md` — remove must not block resume or model pick
 - `examples/hello-tool/` — shippable JS bundle skeleton
 
 ## Procedure
@@ -96,7 +98,7 @@ export function apply(ctx: Context) {
 }
 ```
 
-Cordis waits until every injected service exists. A tool plugin also needs the `systemPrompt` provider in the composition (`@deepseek-ai/dsh-tools` injects it). Without it the tools plugin stays PENDING.
+Cordis waits until every injected service exists. A tool plugin also needs the `systemPrompt` provider in the composition (`@deepseek-ai/dsh-tools` injects it). Without it the tools plugin stays PENDING. A PENDING fiber on `dsh web` never times out — the browser stays on **Loading plugins…**. Optional services: `ctx.get('name')`, not `inject`.
 
 Services plugin authors actually inject: `tools`, `llm`, `agents`, `skills`, `sessionProjections`, `jobs`, `cmdlineArgs`, `clientModules`. Optional: skip `inject` and use `ctx.get('metrics')`.
 
@@ -233,12 +235,23 @@ A web half needs **both** `dsh.client` and `exports["./client"]` pointing at the
 }
 ```
 
-`immediately: true` loads the client module at boot (used by HMR). Most UI plugins omit it and list inject edges instead. Exporting `./client` types without `dsh.client` is not a web bundle.
+`immediately: true` loads the client module at boot (used by HMR). Most UI plugins omit it and list inject edges instead. Do not combine `immediately: true` with a long-lived same-origin HTTP connection (EventSource). Exporting `./client` types without `dsh.client` is not a web bundle.
+
+### 10. Survive uninstall
+
+`dsh plugin remove` has no uninstall hook. Files you wrote under `$DSH_HOME` and the preset id stored on old sessions stay. If a leftover preset row `inject`s a service only this plugin provides, remount fails, the GUI shows **Model operation failed**, and the user cannot send or pick a model.
+
+Do not `agentPresets.copy()`, do not steal `agent-presets.default`, do not disable stock host rows on `web`. Full rules and the add/remove/resume check: `references/uninstall.md`.
 
 ## Pitfalls
 
 - Relative plugin paths in a `--patch` overlay. Dev load needs an absolute path.
-- Missing `inject: ['tools']`, or injecting a service that never mounts.
+- Missing `inject: ['tools']`, or injecting a service that never mounts (PENDING forever on `dsh web`).
+- `apply` / a Service constructor `await`ing an unbounded `fetch` or throwing `DUPLICATE_ADAPTER` so a sibling that injects you never starts.
+- `dsh plugin --profile web add` for a bundle whose mount is not instant — that process also serves the GUI scripts.
+- `immediately: true` plus EventSource/extra fetches on the same origin as `/plugins/…/client.js` (refresh then spins).
+- Writing `$DSH_HOME/.agent-presets` or setting `agent-presets.default` to your id (survives `dsh plugin remove`; leftover `inject` of your service blocks resume and model pick).
+- Disabling stock host rows (`subprocess`, `fs-sandbox`, shells, `approval`, `permission`) on `web`.
 - `export const Config = { ... }` instead of a Schemastery schema.
 - Returning content blocks from `execute`.
 - Registering the reserved tool name `run_code`.
@@ -251,10 +264,11 @@ A web half needs **both** `dsh.client` and `exports["./client"]` pointing at the
 
 ## Verification
 
-- Local: Web UI starts, console shows the load line, and a tool can be called by name.
+- Local: Web UI starts, console shows the load line, and a tool can be called by name. Refresh must return to the UI, not sit on **Loading plugins…**.
 - Bundle: `dsh --profile <name> --dump-config` shows `# == <package>`.
 - Config: a bad value fails the load; a good value hot-replaces cleanly.
 - Unload/HMR: tools and listeners disappear with the plugin.
+- Uninstall: after `dsh plugin remove` and a restart, the same session resumes and the model picker works. See `references/uninstall.md`.
 
 ## In-repo sources
 

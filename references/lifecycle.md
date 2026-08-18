@@ -8,6 +8,10 @@ PENDING (an inject service is not ready) to LOADING (`apply` running) to ACTIVE.
 
 If a required service disappears, dependents go ACTIVE to DISPOSED and reload when it returns.
 
+On `dsh web`, PENDING has no timeout: the browser stays on **Loading plugins…**. See `references/web-boot.md`.
+
+A leftover **preset** row that stays PENDING is a different failure: session remount rejects, the GUI shows **Model operation failed**, and the user cannot send or pick a model. See `references/uninstall.md`.
+
 A tool plugin that injects `tools` also needs the `systemPrompt` provider in the composition. `@deepseek-ai/dsh-tools` injects it. Without it the tools plugin stays PENDING.
 
 ## Three forms

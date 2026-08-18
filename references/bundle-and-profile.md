@@ -23,6 +23,8 @@ Keep `package.json` `name`, `export const name`, and `cordis.patch.yml` `id` / `
 
 Profile (what the user boots). `dsh plugin` maintains it. Profiles live under `$DSH_HOME/profiles/<name>`.
 
+`dsh web` and `bunx @deepseek-ai/dsh web` are `--profile web`. Only that folder’s bundles run in the GUI. `dsh plugin --profile demo add ./pkg` does not affect `dsh web`. See `references/web-boot.md` before adding a bundle to `web`.
+
 Official in-repo bundles (`@deepseek-ai/dsh-base`, `@deepseek-ai/dsh-web-app`) use the same `dsh.bundle.patch` shape.
 
 TypeScript starter with `prepare` already wired: https://github.com/bugmaker2/dsh-plugin-template (`engines.node`: `^22.19 || >=24`, `engines.dsh`: `>=0.1.0-rc.6`).
@@ -53,6 +55,8 @@ dsh plugin --profile demo remove dsh-hello-plugin
 dsh --profile demo --dump-config
 dsh --profile demo
 ```
+
+`remove` drops the bundle from the profile. It does not delete `$DSH_HOME/.agent-presets` or rewrite old sessions. After remove, those sessions must still resume and the model picker must still work. See `references/uninstall.md`.
 
 First `add` initializes the profile with `@deepseek-ai/dsh-base` as bundle 0.
 
